@@ -237,3 +237,35 @@ test('opens the Harbor log before advancing its record chain', async () => {
   );
   assert.equal(verification.status, 0, verification.stdout + verification.stderr);
 });
+
+test('createHarbor hashes exact policy bytes with decimal thresholds', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-harbor-policy-'));
+  const policyFilePath = path.join(dir, 'policy.json');
+  const recordsPath = path.join(dir, 'records.jsonl');
+  const policyBytes = Buffer.from('{"currency":"USD","human_threshold":199.95}\n');
+  fs.writeFileSync(policyFilePath, policyBytes);
+
+  const harbor = createHarbor(JSON.parse(policyBytes), {
+    recordsPath,
+    policyFilePath,
+  });
+  const line = harbor.recorder.record({
+    action: {
+      kind: 'purchase',
+      amountMinor: 1250,
+      currency: 'USD',
+      target: 'vendor.example',
+    },
+    decision: 'allow',
+    reason: 'test',
+    approval: null,
+    scenario: null,
+  });
+  const record = JSON.parse(line);
+
+  assert.equal(record.policy.source, 'policy.json');
+  assert.equal(
+    record.policy.digest,
+    `sha256:${createHash('sha256').update(policyBytes).digest('hex')}`,
+  );
+});

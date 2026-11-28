@@ -3,6 +3,7 @@
 // the same server runs on the mock offline or on SERV Reasoning live.
 
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
@@ -10,11 +11,12 @@ import { loadPolicy, loadCharter, rootDir } from './config.js';
 import { createExplainer, createBudgetedExplainer } from './explainer.js';
 import { Ledger } from './ledger.js';
 import { processProposal } from './gate.js';
-import { createRecorder, policyDigest } from '../vendor/harbor-record.js';
+import { createRecorder } from '../vendor/harbor-record.js';
 
 export function createHarbor(policy, {
   recordsPath = process.env.HARBOR_RECORDS_PATH,
   signingKeyPath = process.env.HARBOR_SIGNING_KEY_PATH,
+  policyFilePath = path.join(rootDir(), 'policy.json'),
 } = {}) {
   if (!recordsPath) return undefined;
   const packageJson = JSON.parse(
@@ -26,9 +28,12 @@ export function createHarbor(policy, {
   const privateKey = signingKeyPath
     ? fs.readFileSync(signingKeyPath, 'utf8')
     : undefined;
+  const digest = `sha256:${createHash('sha256')
+    .update(fs.readFileSync(policyFilePath))
+    .digest('hex')}`;
   const recorder = createRecorder({
     gate: { id: 'explainable-gate', version: packageJson.version },
-    policy: { source: 'policy.json', digest: policyDigest(policy) },
+    policy: { source: 'policy.json', digest },
     privateKey,
     resume,
   });

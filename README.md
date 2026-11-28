@@ -99,6 +99,8 @@ npm start       # HTTP server on :8787 (POST /proposals, GET /ledger, GET /)
 Set `HARBOR_RECORDS_PATH` to opt in to native Harbor decision records. The
 append-only JSONL file resumes on startup and is created with mode `0600`.
 Optionally set `HARBOR_SIGNING_KEY_PATH` to a PEM Ed25519 private key.
+The policy digest is SHA-256 of the exact raw `policy.json` bytes, preserving
+decimal thresholds.
 Only mapped actions with an amount representable in cents are recorded;
 unsupported actions, missing amounts, and fractional cents emit no record.
 
