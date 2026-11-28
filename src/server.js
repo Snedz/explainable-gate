@@ -35,9 +35,14 @@ export function createHarbor(policy, {
   return {
     recorder: {
       record(input) {
-        const line = recorder.record(input);
-        fs.appendFileSync(recordsPath, line, { mode: 0o600 });
-        return line;
+        const fd = fs.openSync(recordsPath, 'a', 0o600);
+        try {
+          const line = recorder.record(input);
+          fs.writeSync(fd, line);
+          return line;
+        } finally {
+          fs.closeSync(fd);
+        }
       },
     },
   };

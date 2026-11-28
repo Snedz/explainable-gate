@@ -191,3 +191,32 @@ test('two configured recorders resume a mode-0600 log accepted by Harbor Range',
     else process.env.HARBOR_SIGNING_KEY_PATH = priorSigningPath;
   }
 });
+
+test('opens the Harbor log before advancing its record chain', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-harbor-open-'));
+  const recordsPath = path.join(dir, 'records.jsonl');
+  const harbor = createHarbor(policy, { recordsPath });
+  const proposal = proposals[0];
+  const run = () => processProposal({
+    proposal,
+    explainer: createMockExplainer({ policy }),
+    policy,
+    ledger: tempLedger(),
+    harbor,
+  });
+
+  fs.mkdirSync(recordsPath);
+  await assert.rejects(run);
+  fs.rmdirSync(recordsPath);
+
+  const out = await run();
+  const record = JSON.parse(out.harbor_record);
+  assert.equal(record.sequence, 0);
+  assert.equal(record.prev, null);
+  const verification = spawnSync(
+    'node',
+    [HARBOR_RANGE_CLI, 'verify-records', recordsPath],
+    { encoding: 'utf8' },
+  );
+  assert.equal(verification.status, 0, verification.stdout + verification.stderr);
+});
