@@ -94,6 +94,14 @@ npm test        # 25 tests: decider invariant, ledger, end-to-end flow
 npm start       # HTTP server on :8787 (POST /proposals, GET /ledger, GET /)
 ```
 
+## Harbor decision records
+
+Set `HARBOR_RECORDS_PATH` to opt in to native Harbor decision records. The
+append-only JSONL file resumes on startup and is created with mode `0600`.
+Optionally set `HARBOR_SIGNING_KEY_PATH` to a PEM Ed25519 private key.
+Only mapped actions with an amount representable in cents are recorded;
+unsupported actions, missing amounts, and fractional cents emit no record.
+
 ## Demo transcript — live SERV run (captured from `EXPLAINER=serv npm run demo`, November 15, 2026; model `gpt-5.4-mini-serv-multipath`)
 
 ```

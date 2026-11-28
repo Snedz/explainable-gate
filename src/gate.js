@@ -5,11 +5,14 @@
 
 import { validateProposal } from './validate.js';
 import { decide } from './decider.js';
+import { DECISIONS, DEFAULT_KINDS, harborAction } from './harbor.js';
 
-export async function processProposal({ proposal, explainer, policy, ledger }) {
+export async function processProposal({ proposal, explainer, policy, ledger, harbor }) {
   const check = validateProposal(proposal);
   if (!check.ok) {
-    return { ok: false, errors: check.errors };
+    const result = { ok: false, errors: check.errors };
+    if (harbor) result.harbor_record = null;
+    return result;
   }
   const p = check.proposal;
 
@@ -33,7 +36,21 @@ export async function processProposal({ proposal, explainer, policy, ledger }) {
     model_recommendation: d.model_recommendation,
   });
 
-  return {
+  let harborRecord = null;
+  if (harbor) {
+    const action = harborAction(p, policy, harbor.kinds ?? DEFAULT_KINDS);
+    if (action) {
+      harborRecord = harbor.recorder.record({
+        action,
+        decision: DECISIONS[d.decision],
+        reason: d.rule_fired,
+        approval: null,
+        scenario: null,
+      });
+    }
+  }
+
+  const result = {
     ok: true,
     decision: d.decision,
     rule_fired: d.rule_fired,
@@ -41,4 +58,6 @@ export async function processProposal({ proposal, explainer, policy, ledger }) {
     explainer_error: explainerError,
     record,
   };
+  if (harbor) result.harbor_record = harborRecord;
+  return result;
 }

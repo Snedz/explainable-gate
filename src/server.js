@@ -5,12 +5,45 @@
 import http from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { loadPolicy, loadCharter } from './config.js';
+import fs from 'node:fs';
+import { loadPolicy, loadCharter, rootDir } from './config.js';
 import { createExplainer, createBudgetedExplainer } from './explainer.js';
 import { Ledger } from './ledger.js';
 import { processProposal } from './gate.js';
+import { createRecorder, policyDigest } from '../vendor/harbor-record.js';
 
-export function createGateServer({ explainer, policy, ledger }) {
+export function createHarbor(policy, {
+  recordsPath = process.env.HARBOR_RECORDS_PATH,
+  signingKeyPath = process.env.HARBOR_SIGNING_KEY_PATH,
+} = {}) {
+  if (!recordsPath) return undefined;
+  const packageJson = JSON.parse(
+    fs.readFileSync(path.join(rootDir(), 'package.json'), 'utf8'),
+  );
+  const resume = fs.existsSync(recordsPath)
+    ? fs.readFileSync(recordsPath, 'utf8')
+    : '';
+  const privateKey = signingKeyPath
+    ? fs.readFileSync(signingKeyPath, 'utf8')
+    : undefined;
+  const recorder = createRecorder({
+    gate: { id: 'explainable-gate', version: packageJson.version },
+    policy: { source: 'policy.json', digest: policyDigest(policy) },
+    privateKey,
+    resume,
+  });
+  return {
+    recorder: {
+      record(input) {
+        const line = recorder.record(input);
+        fs.appendFileSync(recordsPath, line, { mode: 0o600 });
+        return line;
+      },
+    },
+  };
+}
+
+export function createGateServer({ explainer, policy, ledger, harbor }) {
   return http.createServer(async (req, res) => {
     try {
       if (req.method === 'POST' && req.url === '/proposals') {
@@ -21,7 +54,7 @@ export function createGateServer({ explainer, policy, ledger }) {
         } catch {
           return sendJson(res, 400, { ok: false, errors: ['request body must be JSON'] });
         }
-        const out = await processProposal({ proposal: parsed, explainer, policy, ledger });
+        const out = await processProposal({ proposal: parsed, explainer, policy, ledger, harbor });
         if (!out.ok) return sendJson(res, 400, { ok: false, errors: out.errors });
         return sendJson(res, 200, {
           ok: true,
@@ -97,8 +130,9 @@ if (isMain) {
   const charter = loadCharter();
   const explainer = createBudgetedExplainer(createExplainer({ policy, charter }), { maxCalls: 5 });
   const ledger = new Ledger(process.env.LEDGER_PATH ?? 'ledger.jsonl');
+  const harbor = createHarbor(policy);
   const port = Number(process.env.PORT ?? 8787);
-  createGateServer({ explainer, policy, ledger }).listen(port, () => {
+  createGateServer({ explainer, policy, ledger, harbor }).listen(port, () => {
     console.log(`explainable-gate listening on http://localhost:${port} (explainer: ${explainer.name})`);
   });
 }
