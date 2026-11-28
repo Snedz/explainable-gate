@@ -127,6 +127,23 @@ test('five demo proposals emit chained decisions without changing gate decisions
   }
 });
 
+test('unrepresentable targets return normally without a Harbor record', async () => {
+  const recorder = createTestRecorder();
+  for (const target of ['vendor\u0007.example', 'x'.repeat(300)]) {
+    const proposal = { ...proposals[0], target };
+    assert.equal(harborAction(proposal, policy), null);
+    const out = await processProposal({
+      proposal,
+      explainer: createMockExplainer({ policy }),
+      policy,
+      ledger: tempLedger(),
+      harbor: { recorder },
+    });
+    assert.equal(out.ok, true);
+    assert.equal(out.harbor_record, null);
+  }
+});
+
 test('no Harbor option preserves the old result shape', async () => {
   const out = await processProposal({
     proposal: proposals[0],

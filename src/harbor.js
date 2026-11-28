@@ -1,3 +1,5 @@
+import { actionHash } from '../vendor/harbor-record.js';
+
 export const DEFAULT_KINDS = {
   api_purchase: 'purchase',
   service_contract: 'purchase',
@@ -18,10 +20,16 @@ export function harborAction(proposal, policy, kinds = DEFAULT_KINDS) {
   const scaledAmount = proposal.amount * 100;
   const amountMinor = Math.round(scaledAmount);
   if (Math.abs(scaledAmount - amountMinor) > 1e-9) return null;
-  return {
+  const action = {
     kind: kinds[proposal.action],
     amountMinor,
     currency: policy.currency,
     target: proposal.target,
   };
+  try {
+    actionHash(action);
+  } catch {
+    return null;
+  }
+  return action;
 }
