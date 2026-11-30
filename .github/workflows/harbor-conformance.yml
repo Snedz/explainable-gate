@@ -1,0 +1,16 @@
+name: Harbor record conformance
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  conformance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Snedz/harbor-range/conformance@v1
+        with:
+          emitter: node vendor/conformance-emitter.js
+          output: harbor-records.json

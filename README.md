@@ -104,6 +104,9 @@ decimal thresholds.
 Only mapped actions with an amount representable in cents are recorded;
 unsupported actions, missing amounts, and fractional cents emit no record.
 
+CI checks emitted records with the Harbor conformance action. This certifies
+record format only, not gate quality.
+
 ## Demo transcript — live SERV run (captured from `EXPLAINER=serv npm run demo`, November 15, 2026; model `gpt-5.4-mini-serv-multipath`)
 
 ```
